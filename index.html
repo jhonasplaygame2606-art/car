@@ -2,13 +2,28 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <title>Jogo 3D Top</title>
+  <title>Jogo 3D Top com Moedas</title>
   <style>
     body { margin: 0; overflow: hidden; }
     canvas { display: block; }
+    #score {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      color: white;
+      font-family: Arial, sans-serif;
+      font-size: 20px;
+      background: rgba(0,0,0,0.5);
+      padding: 5px 10px;
+      border-radius: 5px;
+      user-select: none;
+      z-index: 100;
+    }
   </style>
 </head>
 <body>
+<div id="score">Pontuação: 0</div>
+
 <script src="https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js"></script>
 <script>
   // Configuração básica
@@ -19,10 +34,11 @@
   renderer.setSize(window.innerWidth, window.innerHeight);
   document.body.appendChild(renderer.domElement);
 
-  // Criar um cubo para controlar
+  // Cubo controlável
   const geometry = new THREE.BoxGeometry();
   const material = new THREE.MeshStandardMaterial({color: 0x00ff00});
   const cube = new THREE.Mesh(geometry, material);
+  cube.position.y = 0.5; // para ficar em cima do chão
   scene.add(cube);
 
   // Chão
@@ -30,7 +46,7 @@
   const floorMaterial = new THREE.MeshStandardMaterial({color: 0x555555});
   const floor = new THREE.Mesh(floorGeometry, floorMaterial);
   floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -1;
+  floor.position.y = 0;
   scene.add(floor);
 
   // Luz
@@ -38,13 +54,43 @@
   light.position.set(5, 10, 7);
   scene.add(light);
 
-  camera.position.z = 5;
-  camera.position.y = 2;
+  // Moedas (esferas amarelas)
+  const coinGeometry = new THREE.SphereGeometry(0.3, 16, 16);
+  const coinMaterial = new THREE.MeshStandardMaterial({color: 0xFFFF00});
+  const coins = [];
+
+  // Criar moedas em posições aleatórias
+  for(let i = 0; i < 20; i++){
+    const coin = new THREE.Mesh(coinGeometry, coinMaterial);
+    coin.position.set(
+      (Math.random() - 0.5) * 50,
+      0.3,
+      (Math.random() - 0.5) * 50
+    );
+    scene.add(coin);
+    coins.push(coin);
+  }
+
+  // Pontuação
+  let score = 0;
+  const scoreDisplay = document.getElementById('score');
 
   // Controle simples
   const keys = {};
   document.addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; });
   document.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+
+  camera.position.z = 5;
+  camera.position.y = 2;
+
+  // Função para checar colisão simples (distância entre cubo e moedas)
+  function checkCollision(a, b, threshold = 0.7){
+    const dx = a.position.x - b.position.x;
+    const dy = a.position.y - b.position.y;
+    const dz = a.position.z - b.position.z;
+    const distance = Math.sqrt(dx*dx + dy*dy + dz*dz);
+    return distance < threshold;
+  }
 
   function animate() {
     requestAnimationFrame(animate);
@@ -58,6 +104,16 @@
     camera.position.x = cube.position.x;
     camera.position.z = cube.position.z + 5;
     camera.lookAt(cube.position);
+
+    // Checar colisão com moedas
+    for(let i = coins.length - 1; i >= 0; i--){
+      if(checkCollision(cube, coins[i])){
+        scene.remove(coins[i]);
+        coins.splice(i, 1);
+        score++;
+        scoreDisplay.textContent = 'Pontuação: ' + score;
+      }
+    }
 
     renderer.render(scene, camera);
   }
