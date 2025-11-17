@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <title>Jogo 3D Top com Moedas</title>
+  <title>Jogo 3D com Modelo Anime</title>
   <style>
     body { margin: 0; overflow: hidden; }
     canvas { display: block; }
@@ -25,21 +25,20 @@
 <div id="score">Pontuação: 0</div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.152.2/examples/js/loaders/GLTFLoader.js"></script>
 <script>
-  // Configuração básica
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
-
   const renderer = new THREE.WebGLRenderer({antialias: true});
   renderer.setSize(window.innerWidth, window.innerHeight);
   document.body.appendChild(renderer.domElement);
 
-  // Cubo controlável
-  const geometry = new THREE.BoxGeometry();
-  const material = new THREE.MeshStandardMaterial({color: 0x00ff00});
-  const cube = new THREE.Mesh(geometry, material);
-  cube.position.y = 0.5; // para ficar em cima do chão
-  scene.add(cube);
+  const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+  scene.add(ambientLight);
+
+  const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+  directionalLight.position.set(5, 10, 7);
+  scene.add(directionalLight);
 
   // Chão
   const floorGeometry = new THREE.PlaneGeometry(100, 100);
@@ -49,70 +48,45 @@
   floor.position.y = 0;
   scene.add(floor);
 
-  // Luz
-  const light = new THREE.DirectionalLight(0xffffff, 1);
-  light.position.set(5, 10, 7);
-  scene.add(light);
-
-  // Moedas (esferas amarelas)
-  const coinGeometry = new THREE.SphereGeometry(0.3, 16, 16);
-  const coinMaterial = new THREE.MeshStandardMaterial({color: 0xFFFF00});
-  const coins = [];
-
-  // Criar moedas em posições aleatórias
-  for(let i = 0; i < 20; i++){
-    const coin = new THREE.Mesh(coinGeometry, coinMaterial);
-    coin.position.set(
-      (Math.random() - 0.5) * 50,
-      0.3,
-      (Math.random() - 0.5) * 50
-    );
-    scene.add(coin);
-    coins.push(coin);
-  }
-
-  // Pontuação
+  // Variáveis para controle e pontuação
   let score = 0;
   const scoreDisplay = document.getElementById('score');
-
-  // Controle simples
   const keys = {};
-  document.addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; });
-  document.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
 
-  camera.position.z = 5;
-  camera.position.y = 2;
+  document.addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; });
+  document.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 
-  // Função para checar colisão simples (distância entre cubo e moedas)
-  function checkCollision(a, b, threshold = 0.7){
-    const dx = a.position.x - b.position.x;
-    const dy = a.position.y - b.position.y;
-    const dz = a.position.z - b.position.z;
-    const distance = Math.sqrt(dx*dx + dy*dy + dz*dz);
-    return distance < threshold;
-  }
+  // Carregar modelo glTF genérico (anime style)
+  const loader = new THREE.GLTFLoader();
+  let personagem;
+  loader.load(
+    'https://models.babylonjs.com/CesiumMan/glTF/CesiumMan.gltf', // Modelo público genérico para teste
+    function(gltf) {
+      personagem = gltf.scene;
+      personagem.scale.set(1.5, 1.5, 1.5);
+      personagem.position.y = 0;
+      scene.add(personagem);
+    },
+    undefined,
+    function(error) {
+      console.error('Erro ao carregar modelo:', error);
+    }
+  );
+
+  camera.position.set(0, 2, 5);
 
   function animate() {
     requestAnimationFrame(animate);
 
-    if(keys['w']) cube.position.z -= 0.1;
-    if(keys['s']) cube.position.z += 0.1;
-    if(keys['a']) cube.position.x -= 0.1;
-    if(keys['d']) cube.position.x += 0.1;
+    if(personagem){
+      if(keys['w']) personagem.position.z -= 0.1;
+      if(keys['s']) personagem.position.z += 0.1;
+      if(keys['a']) personagem.position.x -= 0.1;
+      if(keys['d']) personagem.position.x += 0.1;
 
-    // Câmera segue cubo
-    camera.position.x = cube.position.x;
-    camera.position.z = cube.position.z + 5;
-    camera.lookAt(cube.position);
-
-    // Checar colisão com moedas
-    for(let i = coins.length - 1; i >= 0; i--){
-      if(checkCollision(cube, coins[i])){
-        scene.remove(coins[i]);
-        coins.splice(i, 1);
-        score++;
-        scoreDisplay.textContent = 'Pontuação: ' + score;
-      }
+      camera.position.x = personagem.position.x;
+      camera.position.z = personagem.position.z + 5;
+      camera.lookAt(personagem.position);
     }
 
     renderer.render(scene, camera);
